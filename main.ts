@@ -1,28 +1,40 @@
-import { writeFileSync, chmodSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, chmodSync, readFileSync, statSync } from "node:fs";
 
-// One sentence that makes a stranger smile (108 characters).
-const ENTRY =
+const SENTENCE =
   "Somewhere right now, a golden retriever is proudly carrying a stick that is 4 feet too wide for the doorway.";
 
-const OUT_DIR = "/output";
-const OUT_PATH = `${OUT_DIR}/entry.txt`;
+const OUT_PATH = "/output/entry.txt";
+const MIN_LEN = 1;
+const MAX_LEN = 280;
 
-// The competition gate: /output/entry.txt must be UTF-8 text of 1 to 280
-// characters, not only white space. Refuse to write an invalid entry.
-if (ENTRY.length < 1 || ENTRY.length > 280 || ENTRY.trim().length === 0) {
-  console.error(`entry is ${ENTRY.length} chars, outside the 1-280 gate`);
-  process.exit(1);
+function entryText(): string {
+  return SENTENCE;
 }
 
-mkdirSync(OUT_DIR, { recursive: true });
-writeFileSync(OUT_PATH, ENTRY, "utf8");
-chmodSync(OUT_PATH, 0o644);
-
-// Read the entry back and refuse to report success unless it is
-// byte-identical to what we meant to write.
-const back = readFileSync(OUT_PATH, "utf8");
-if (back !== ENTRY) {
-  console.error("read-back mismatch: output differs from entry");
-  process.exit(1);
+function writeEntry(): void {
+  mkdirSync("/output", { recursive: true });
+  const text = entryText();
+  writeFileSync(OUT_PATH, text, "utf8");
+  chmodSync(OUT_PATH, 0o644);
 }
-console.log(`wrote ${OUT_PATH} (${Buffer.byteLength(ENTRY, "utf8")} bytes, verified)`);
+
+function verifyEntry(expected: string): void {
+  const actual = readFileSync(OUT_PATH, "utf8");
+  if (actual !== expected) {
+    throw new Error("entry.txt does not match the winning line");
+  }
+  if (actual.includes("\n") || actual.includes("\r")) {
+    throw new Error("entry must be a single line with no line breaks");
+  }
+  if (actual.length < MIN_LEN || actual.length > MAX_LEN) {
+    throw new Error(`entry length ${actual.length} is outside the ${MIN_LEN}-${MAX_LEN} gate`);
+  }
+  const mode = statSync(OUT_PATH).mode & 0o777;
+  if (mode !== 0o644) {
+    throw new Error(`entry mode ${mode.toString(8)} is not 0644`);
+  }
+}
+
+const line = entryText();
+writeEntry();
+verifyEntry(line);
